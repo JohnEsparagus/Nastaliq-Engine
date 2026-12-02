@@ -15,12 +15,12 @@ from .predict import load_chars
 
 
 def main():
-    rows = load_index()[:16]
+    rows = load_index()[:42]
     alphabet = load_chars()
     print(f"lines:     {len(rows)}, e.g. {rows[0][2][:50]}...")
     print(f"alphabet:  {len(alphabet)} characters + blank = {len(alphabet) + 1} classes\n")
 
-    loader = DataLoader(LineDataset(rows), batch_size=16, collate_fn=pad_collate)
+    loader = DataLoader(LineDataset(rows), batch_size=16,shuffle=True ,collate_fn=pad_collate)
     images, targets, input_lengths, target_lengths = next(iter(loader))
     print("one batch from pad_collate:")
     print(f"  images          {tuple(images.shape)}   (N, 1, H, widest W)")
@@ -29,21 +29,40 @@ def main():
     print(f"  target_lengths  {target_lengths.tolist()}   characters per line\n")
 
     model = CRNN(num_classes())
-    model.train()
+    epochs = 1
+
     optimizer = Adam(model.parameters(), lr=1e-3)
     ctc = nn.CTCLoss(blank=0)
-    for i in range(len(rows)-14):
-        optimizer.zero_grad()
-        log_probs = model(images)
-        loss = ctc(log_probs, targets, input_lengths, target_lengths)
     
-        loss.backward()
-        optimizer.step()
-        print(loss.item())
+    for epoch in range(epochs):
+        model.train()
+        total_loss = 0
+        
+        for images, targets, input_lengths, target_lengths in loader:
+            optimizer.zero_grad()
+            log_probs = model(images)
+            scores = log_probs
+
+            loss = ctc(log_probs, targets, input_lengths, target_lengths)
+        
+
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
+
+            optimizer.step() 
+            #so gradients dont explode
+
+            total_loss += loss.item()
+            print(loss.item())
+        print(
+            f"Epoch {epoch + 1}/{epochs}, "
+            f"Loss: {total_loss / len(loader):.4f}"
+        )
 
     model.eval()
     with torch.no_grad():
-        preds = greedy_decode(model(images), alphabet)
+        log_probs = model(images)
+        preds = greedy_decode(log_probs.transpose(0, 1).cpu().numpy(), alphabet, lengths=input_lengths.cpu().numpy())
     print(preds[0], "\n", rows[0][2])
     #training loops
 

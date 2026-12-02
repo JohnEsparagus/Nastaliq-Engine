@@ -104,3 +104,42 @@ one forward pass:
   '''
 
   This is the results 
+
+      model = CRNN(num_classes())
+    model.train()
+    optimizer = Adam(model.parameters(), lr=1e-3)
+    ctc = nn.CTCLoss(blank=0)
+    for i in range(len(rows)):
+        optimizer.zero_grad()
+        log_probs = model(images)
+        loss = ctc(log_probs, targets, input_lengths, target_lengths)
+    
+        loss.backward()
+        optimizer.step()
+        print(loss.item())
+
+    model.eval()
+    with torch.no_grad():
+        preds = greedy_decode(model(images)) 
+    print(preds[0], "\n", rows[0][2])
+
+    The result of this single abtch overfit , just to check ifit works and the loss is definetely goijng down
+
+5.439643859863281
+4.696119785308838
+3.867570400238037
+3.3680307865142822
+3.255523443222046
+3.1869680881500244
+3.1145732402801514
+3.115304470062256
+3.12113618850708
+3.1021976470947266
+3.0730626583099365
+3.0541882514953613
+3.0513949394226074
+3.0531058311462402
+3.050269365310669
+
+Something is going on here, i will investigfate.
+Ok the prediction si still blank which sucks but I will swithc to my gpu later for way aesier testing. 
