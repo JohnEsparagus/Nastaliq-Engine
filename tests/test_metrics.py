@@ -1,6 +1,6 @@
 import unittest
 
-from src.metrics import cer, levenshtein
+from src.metrics import cer, levenshtein, wer
 
 
 class TestLevenshtein(unittest.TestCase):
@@ -27,6 +27,21 @@ class TestCER(unittest.TestCase):
 
     def test_weighted_by_reference_length(self):
         self.assertAlmostEqual(cer(["abcd", "x"], ["abcd", "y"]), 1 / 5)
+
+
+class TestWER(unittest.TestCase):
+    def test_word_edits(self):
+        self.assertEqual(wer(["one three extra"], ["one two three"]), 2 / 3)
+
+    def test_weighted_by_reference_words(self):
+        self.assertEqual(wer(["one two three", "wrong"], ["one two three", "four"]), 1 / 4)
+
+    def test_whitespace_and_empty_prediction(self):
+        self.assertEqual(wer(["one  two"], ["one two"]), 0)
+        self.assertEqual(wer([""], ["one two"]), 1)
+
+    def test_insertions_can_exceed_one(self):
+        self.assertEqual(wer(["one two three four"], ["one"]), 3)
 
 
 if __name__ == "__main__":

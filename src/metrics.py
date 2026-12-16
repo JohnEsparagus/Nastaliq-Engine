@@ -13,3 +13,8 @@ def levenshtein(a, b):
 def cer(predictions, references):
     errors = sum(levenshtein(p, r) for p, r in zip(predictions, references))
     return errors / max(1, sum(len(r) for r in references))
+
+
+def wer(predictions, references):
+    errors = sum(levenshtein(p.split(), r.split()) for p, r in zip(predictions, references))
+    return errors / max(1, sum(len(r.split()) for r in references))

@@ -143,3 +143,13 @@ one forward pass:
 
 Something is going on here, i will investigfate.
 Ok the prediction si still blank which sucks but I will swithc to my gpu later for way aesier testing. 
+
+True NVIDIA GeForce RTX 3080
+(.venv) PS C:\Users\sabaah\Coding\Nastaliq-Engine> python -m src.evaluate --lines 100                                                       
+Evaluating 100 clean synthetic validation lines on cuda
+CER: 0.20%
+WER: 1.13%
+
+we finisbed thee training now and got this
+im rlly hapopy it worked but  i tested it on r lly speceial image with a diff font and it sucked so....
+I am gonna train again with other fonts in the  iakmges now.

@@ -29,5 +29,17 @@ python -m misc.preview_augment      # out/augment_sheet.png
 python -m unittest discover -s tests -t .
 ```
 
+Evaluate a trained checkpoint on 2,000 clean synthetic validation lines:
+
+```bash
+python -m src.evaluate --checkpoint checkpoints/best.pt
+```
+
+Use `--lines 100` for a quick run. CER and WER are corpus-wide error percentages
+(lower is better), using Levenshtein distance on characters and whitespace-separated
+words respectively. Scoring includes spaces and punctuation, compares returned Urdu
+text with the original labels, and applies no additional normalization. These are
+validation results on synthetic images, not a held-out real-scan test.
+
 
 

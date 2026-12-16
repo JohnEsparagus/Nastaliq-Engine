@@ -1,6 +1,7 @@
+import argparse
 import random
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps, features
 
 from .config import CORPUS, FONT, OUT
 from .sequence import HEIGHT
@@ -11,9 +12,11 @@ BELOW = 0.8
 PAD = 8
 
 
-def load_font(shaped=True):
+def load_font(shaped=True, path=FONT):
+    if shaped and not features.check_feature("raqm"):
+        raise RuntimeError("Urdu shaping requires Pillow with libraqm support; BASIC cannot replace it.")
     engine = ImageFont.Layout.RAQM if shaped else ImageFont.Layout.BASIC
-    return ImageFont.truetype(FONT, FONT_SIZE, layout_engine=engine)
+    return ImageFont.truetype(str(path), FONT_SIZE, layout_engine=engine)
 
 
 def render_line(text, font, height=HEIGHT):
@@ -51,10 +54,14 @@ def stack(images, gap=6):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Render Urdu samples with a chosen font.")
+    parser.add_argument("--font", default=FONT, help="path to a .ttf or .otf font")
+    args = parser.parse_args()
     out = OUT
     out.mkdir(exist_ok=True)
     sentences = [line.split("\t", 1)[1] for line in CORPUS.read_text(encoding="utf-8").splitlines()]
-    shaped, unshaped = load_font(shaped=True), load_font(shaped=False)
+    shaped = load_font(shaped=True, path=args.font)
+    unshaped = load_font(shaped=False, path=args.font)
 
     random.seed(0)
     short = [s for s in sentences if len(s) < 60]

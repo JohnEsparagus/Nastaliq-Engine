@@ -5,7 +5,7 @@ import torch
 from PIL import Image, ImageOps
 
 from .augment import augment, rng_for
-from .config import CHARSET, OUT
+from .config import CHARSET, FONT, OUT
 from .ctc import greedy_decode
 from .model import CRNN
 from .render import load_font, render_line
@@ -49,6 +49,7 @@ def main():
     parser = argparse.ArgumentParser(description="Read the Urdu text in line images.")
     parser.add_argument("images", nargs="*")
     parser.add_argument("--text", help="render this sentence and read it back")
+    parser.add_argument("--font", default=FONT, help="font path for --text rendering")
     parser.add_argument("--augment", action="store_true")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--checkpoint")
@@ -66,7 +67,7 @@ def main():
         print(f"  read:     {read(Image.open(path), model, chars)}")
 
     if args.text:
-        image = render_line(args.text, load_font())
+        image = render_line(args.text, load_font(path=args.font))
         if args.augment:
             image = augment(image, rng_for(args.seed, 0))
         OUT.mkdir(exist_ok=True)
