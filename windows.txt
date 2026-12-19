@@ -11,3 +11,11 @@ $env:PYTHONUTF8 = "1"
 python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
 python -m src.train --overfit      # A6: should reach 16/16, takes seconds per step on GPU
 python -m src.train                # A7: the real run
+
+# Native RAQM rendering (requires 64-bit MinGW-w64 GCC and Ninja on PATH):
+python -m misc.setup_raqm_windows
+python -c "from PIL import features; print(features.check_feature('raqm'))"
+python -m src.cache_fonts --limit 200 --output data/renders/windows-smoke
+# After checking samples:
+python -m src.cache_fonts
+python -m src.train --cache data/renders/mixed --checkpoint-dir checkpoints/mixed

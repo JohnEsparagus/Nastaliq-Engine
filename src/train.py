@@ -1,6 +1,7 @@
 import argparse
 import random
 import time
+from pathlib import Path
 
 import torch
 from torch import nn
@@ -8,7 +9,7 @@ from torch.optim import Adam
 from torch.optim.lr_scheduler import ReduceLROnPlateau
 from torch.utils.data import DataLoader
 
-from .cache import load_index
+from .cache import CACHE, load_index
 from .config import CORPUS, ROOT
 from .ctc import greedy_decode
 from .dataset import LineDataset, pad_collate
@@ -21,9 +22,9 @@ CHECKPOINTS = ROOT / "checkpoints"
 VAL_SOURCE = "urd_news_2019_10K"
 
 
-def split_rows(limit=None):
+def split_rows(limit=None, cache=CACHE):
     sources = [line.split("\t", 1)[0] for line in CORPUS.read_text(encoding="utf-8").splitlines()]
-    rows = load_index()
+    rows = load_index(cache)
     train = [row for row in rows if sources[row[0]] != VAL_SOURCE]
     val = [row for row in rows if sources[row[0]] == VAL_SOURCE]
     random.Random(0).shuffle(val)
@@ -75,8 +76,8 @@ def evaluate(model, loader, alphabet, device):
 
 
 def overfit(args, alphabet, device):
-    rows = load_index()[:16]
-    batch = next(iter(DataLoader(LineDataset(rows), batch_size=16, collate_fn=pad_collate)))
+    rows = load_index(args.cache)[:16]
+    batch = next(iter(DataLoader(LineDataset(rows, cache=args.cache), batch_size=16, collate_fn=pad_collate)))
     references = ids_to_text(batch[1], batch[3], alphabet)
     model = CRNN(len(alphabet) + 1).to(device)
     optimizer = Adam(model.parameters(), lr=args.lr)
@@ -92,18 +93,20 @@ def overfit(args, alphabet, device):
             if exact == 16:
                 break
 
-    CHECKPOINTS.mkdir(exist_ok=True)
-    torch.save({"model": model.state_dict(), "step": step, "loss": loss}, CHECKPOINTS / "overfit.pt")
-    print(f"\nsaved {CHECKPOINTS / 'overfit.pt'}")
+    args.checkpoint_dir.mkdir(parents=True, exist_ok=True)
+    torch.save({"model": model.state_dict(), "step": step, "loss": loss}, args.checkpoint_dir / "overfit.pt")
+    print(f"\nsaved {args.checkpoint_dir / 'overfit.pt'}")
 
 
 def train(args, alphabet, device):
-    train_rows, val_rows = split_rows(args.limit)
+    train_rows, val_rows = split_rows(args.limit, args.cache)
     val_rows = val_rows[:args.val_lines]
+    if not train_rows or not val_rows:
+        raise ValueError("cache must contain both training and validation lines")
     print(f"train {len(train_rows):,} lines, val {len(val_rows):,} lines (2019), device {device}\n")
 
-    train_ds = LineDataset(train_rows, augment=True)
-    val_loader = DataLoader(LineDataset(val_rows), batch_size=args.batch_size, collate_fn=pad_collate,
+    train_ds = LineDataset(train_rows, augment=True, cache=args.cache)
+    val_loader = DataLoader(LineDataset(val_rows, cache=args.cache), batch_size=args.batch_size, collate_fn=pad_collate,
                             num_workers=args.workers)
     model = CRNN(len(alphabet) + 1).to(device)
     optimizer = Adam(model.parameters(), lr=args.lr)
@@ -118,8 +121,8 @@ def train(args, alphabet, device):
         first_epoch, best = state["epoch"] + 1, state["best_cer"]
         print(f"resumed from {args.resume} at epoch {state['epoch']}, best CER {best:.2%}\n")
 
-    CHECKPOINTS.mkdir(exist_ok=True)
-    history = CHECKPOINTS / "history.csv"
+    args.checkpoint_dir.mkdir(parents=True, exist_ok=True)
+    history = args.checkpoint_dir / "history.csv"
     if not history.exists():
         history.write_text("epoch,train_loss,val_cer,lr,minutes\n")
 
@@ -146,10 +149,10 @@ def train(args, alphabet, device):
         best = min(best, val_cer)
         state = {"model": model.state_dict(), "optimizer": optimizer.state_dict(),
                  "epoch": epoch, "cer": val_cer, "best_cer": best}
-        torch.save(state, CHECKPOINTS / "last.pt")
+        torch.save(state, args.checkpoint_dir / "last.pt")
         if val_cer == best:
-            torch.save(state, CHECKPOINTS / "best.pt")
-            print("  new best, saved checkpoints/best.pt")
+            torch.save(state, args.checkpoint_dir / "best.pt")
+            print(f"  new best, saved {args.checkpoint_dir / 'best.pt'}")
         with open(history, "a") as f:
             f.write(f"{epoch},{total / len(loader):.4f},{val_cer:.4f},{lr:.2e},{minutes:.2f}\n")
         print()
@@ -157,6 +160,8 @@ def train(args, alphabet, device):
 
 def main():
     parser = argparse.ArgumentParser(description="Train the Nastaliq CRNN.")
+    parser.add_argument("--cache", type=Path, default=CACHE)
+    parser.add_argument("--checkpoint-dir", type=Path, default=CHECKPOINTS)
     parser.add_argument("--overfit", action="store_true", help="memorise 16 lines to check the pipeline")
     parser.add_argument("--steps", type=int, default=1000)
     parser.add_argument("--epochs", type=int, default=30)

@@ -1,9 +1,10 @@
 import argparse
 import random
+from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps, features
 
-from .config import CORPUS, FONT, OUT
+from .config import CORPUS, FONT, OUT, ROOT
 from .sequence import HEIGHT
 
 FONT_SIZE = 48
@@ -16,6 +17,8 @@ def load_font(shaped=True, path=FONT):
     if shaped and not features.check_feature("raqm"):
         raise RuntimeError("Urdu shaping requires Pillow with libraqm support; BASIC cannot replace it.")
     engine = ImageFont.Layout.RAQM if shaped else ImageFont.Layout.BASIC
+    if str(path) == FONT and not Path(path).is_file():
+        path = ROOT / "fonts" / "notonastaliqurdu" / "NotoNastaliqUrdu[wght].ttf"
     return ImageFont.truetype(str(path), FONT_SIZE, layout_engine=engine)
 
 

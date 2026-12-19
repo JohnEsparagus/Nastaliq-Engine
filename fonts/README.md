@@ -44,11 +44,15 @@ Check support with:
 python -c "from PIL import features; print(features.check_feature('raqm'))"
 ```
 
-If this prints `False`, use a Pillow build with libraqm, such as the project's
-documented Linux/WSL setup with `python3-pil` and a system-site-packages venv.
+If this prints `False`, use the root README's native Windows FriBiDi setup
+(`python -m misc.setup_raqm_windows`, requiring MinGW-w64 GCC and Ninja), or the
+Linux/WSL setup with `python3-pil` and a system-site-packages venv.
 The renderer rejects missing RAQM rather than silently generating unjoined text.
 
 These options select fonts for rendering experiments; they do not change the
-training cache or automatically train the model on multiple fonts. The current
+training cache or automatically train the model on multiple fonts. To build a
+mixed-font training cache, run `python -m src.cache_fonts` with RAQM available,
+then use `python -m src.train --cache data/renders/mixed --checkpoint-dir checkpoints/mixed`.
+See the root README for Linux setup and portable-cache instructions. The current
 fixed rendering band was tuned for Noto Nastaliq; check the size and clipping of
 new-font samples before building a training dataset.

@@ -1,7 +1,9 @@
 import hashlib
+import json
 import os
 import time
 from multiprocessing import Pool
+from pathlib import Path
 
 from PIL import Image
 
@@ -37,16 +39,22 @@ def render_one(job):
     return index, image.width, None
 
 
-def load_index():
+def load_index(directory=CACHE):
+    directory = Path(directory)
+    metadata = directory / "metadata.json"
+    if metadata.exists():
+        expected = json.loads(metadata.read_text(encoding="utf-8"))["corpus_sha256"]
+        if hashlib.sha256(CORPUS.read_bytes()).hexdigest() != expected:
+            raise ValueError("cache was built from a different corpus.tsv; copy the matching corpus too")
     rows = []
-    for line in (CACHE / "index.tsv").read_text(encoding="utf-8").splitlines():
+    for line in (directory / "index.tsv").read_text(encoding="utf-8").splitlines():
         index, width, label = line.split("\t", 2)
         rows.append((int(index), int(width), label))
     return rows
 
 
-def load_clean(index):
-    with Image.open(CACHE / f"{index:06d}.png") as image:
+def load_clean(index, directory=CACHE):
+    with Image.open(Path(directory) / f"{index:06d}.png") as image:
         return image.copy()
 
 
